@@ -174,9 +174,10 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        model?.let { Llama.releaseModel(it) }
-        model = null
         scope.cancel()
+        // Never free native weights while a completion may still be using them.
+        if (!busy) model?.let { Llama.releaseModel(it) }
+        model = null
         super.onDestroy()
     }
 
