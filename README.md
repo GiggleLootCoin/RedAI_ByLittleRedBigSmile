@@ -1,21 +1,19 @@
-# RedAI
+# Red AI
 
-**A standalone Android AI app created and developed by Red aka LittleRedBigSmile.**
+**Created by LittleRedBigSmile.**
 
-This repository is the independent RedAI Android build. It does not modify or depend on the existing RedUI, RedAI, Little Red's Big Studio, or RED-LIVE repositories.
+A native Android app with a bundled, offline GGUF inference engine and model. The model is copied into the app's private storage on first launch; users do not need to find, import or configure model files.
 
-## Build direction
-- Native Android application (not a web wrapper)
-- Premium black / vivid crimson visual identity
-- Chat-first interface with clear local/private status
-- Designed for on-device inference and offline use
-- Model packaged with the final distributable so users do not have to locate or import a GGUF
-
-## Honest build status
-This is the clean standalone application foundation. The inference runtime and licensed model asset still need to be integrated and tested before this can be described as a complete offline AI app. No model is silently downloaded or claimed to be bundled at this stage.
+## Device target
+- Android 8.0+ application; inference library targets ARM64.
+- Designed for the Samsung Galaxy A12 / Android 12 with a small 0.5B quantized model and a 1,024-token context.
+- CPU-only inference is used for compatibility. Actual speed, memory use and thermal behaviour must still be measured on the physical Galaxy A12.
 
 ## Build
-GitHub Actions builds a debug APK on pushes and pull requests. See the Actions tab for the artifact.
+GitHub Actions downloads the licensed model into the build workspace and packages it into the APK. The resulting APK is large (roughly 430 MB plus the application and native runtime). First launch copies the model into private app storage and loads it locally. Keep sufficient free storage available.
+
+## Privacy
+The chat inference path is local and does not require an API key or a network connection. This build does not yet provide web lookup, image generation, vision, or speech recognition.
 
 ## Creator
-Red aka LittleRedBigSmile — creator and developer of RedAI.
+LittleRedBigSmile
