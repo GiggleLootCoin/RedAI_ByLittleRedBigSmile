@@ -24,7 +24,16 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
+      - name: Fetch the pinned-size built-in GGUF brain
+        run: |
+          mkdir -p app/src/main/assets/models
+          curl --fail --location --retry 5 --retry-all-errors \
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_0.gguf?download=true" \
+            --output app/src/main/assets/models/redai.gguf
+          MODEL_BYTES="$(stat -c%s app/src/main/assets/models/redai.gguf)"
+          echo "Bundled model bytes: $MODEL_BYTES"
+          test "$MODEL_BYTES" -gt 400000000
+      - name: Build debug APK with bundled local AI engine and model
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
@@ -32,6 +41,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: RedAI-debug-apk
+          name: RedAI-offline-arm64-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          compression-level: 0
