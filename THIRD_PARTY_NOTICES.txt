@@ -1,0 +1,24 @@
+THIRD-PARTY COMPONENTS AND MODEL NOTICE
+
+Red AI is created and maintained by LittleRedBigSmile. The following third-party
+components retain their own licenses and attribution:
+
+1. llama-android 0.1.1
+   License: MIT
+   Project: https://github.com/ffmpegkit-maintained/llama-android
+
+2. llama.cpp
+   License: MIT
+   Project: https://github.com/ggml-org/llama.cpp
+
+3. Bundled language model
+   Model: Qwen2.5-0.5B-Instruct, GGUF Q4_0 quantization
+   License: Apache License 2.0
+   Source: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+   The model's upstream license and notices apply to the model weights.
+   The model is included as a third-party component and does not change the
+   authorship or creator credit for the Red AI application.
+
+Full license texts:
+- Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- MIT License: https://opensource.org/license/mit
