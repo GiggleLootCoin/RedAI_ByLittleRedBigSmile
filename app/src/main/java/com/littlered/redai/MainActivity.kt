@@ -54,7 +54,7 @@ class MainActivity : Activity() {
             setPadding(14, 14, 14, 14)
             setBackgroundColor(panel)
         }
-        conversation.addView(message("RED AI", "Welcome. I’m RedAI, created and developed by Red aka LittleRedBigSmile."))
+        conversation.addView(message("RED AI", "Welcome. I’m Red AI, created by LittleRedBigSmile. This build does not yet contain the AI engine."))
         scroll.addView(conversation)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -76,7 +76,7 @@ class MainActivity : Activity() {
                 val value = input.text.toString().trim()
                 if (value.isNotEmpty()) {
                     conversation.addView(message("YOU", value))
-                    conversation.addView(message("RED AI", "The chat interface is in place. The local inference engine is the next integration step."))
+                    conversation.addView(message("RED AI", "Your message is saved in this screen, but this build has no AI engine installed and cannot generate a reply yet."))
                     input.text.clear()
                 }
             }
