@@ -9,6 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.littlered.redai"
+        ndk { abiFilters += "arm64-v8a" }
         minSdk = 26
         targetSdk = 35
         versionCode = 2
