@@ -11,8 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import java.io.File
-import java.io.FileOutputStream
+import android.content.res.AssetFileDescriptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var send: Button
     private lateinit var input: EditText
     private var model: LlamaModel? = null
+    private var modelAsset: AssetFileDescriptor? = null
     private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,34 +102,29 @@ class MainActivity : Activity() {
     }
 
     private fun loadBundledBrain() {
-        status.text = "Installing the built-in AI brain… keep Red AI open."
+        status.text = "Opening the built-in AI brain…"
         scope.launch {
             try {
-                val file = File(filesDir, "models/redai.gguf")
-                if (!file.exists() || file.length() < 400_000_000L) {
-                    val dir = file.parentFile ?: throw IllegalStateException("Model folder unavailable")
-                    if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
-                    val partial = File(dir, "redai.gguf.part")
-                    assets.open("models/redai.gguf").use { source ->
-                        FileOutputStream(partial).use { target -> source.copyTo(target, 256 * 1024) }
-                    }
-                    if (partial.length() < 400_000_000L) {
-                        partial.delete()
-                        throw IllegalStateException("The bundled AI model is incomplete")
-                    }
-                    if (file.exists()) file.delete()
-                    if (!partial.renameTo(file)) throw IllegalStateException("Could not install the AI model")
+                // The GGUF is stored uncompressed in the APK. Keep this descriptor
+                // open and let llama.cpp mmap it directly: no second 430 MB copy.
+                val descriptor = assets.openFd("models/redai.gguf")
+                if (descriptor.length < 400_000_000L) {
+                    descriptor.close()
+                    throw IllegalStateException("The bundled AI model is incomplete")
                 }
+                modelAsset = descriptor
                 status.text = "Loading the on-device AI engine… first launch can take a little while."
                 model = Llama.loadModel(
-                    modelPath = file.absolutePath,
+                    modelPath = "/proc/self/fd/${descriptor.fileDescriptor.fd}",
                     config = LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0, temperature = 0.7f, topP = 0.9f, topK = 40)
                 )
                 status.text = "ON-DEVICE AI READY  •  OFFLINE"
                 input.isEnabled = true
                 send.isEnabled = true
             } catch (e: Throwable) {
-                status.text = "AI could not start: ${e.message ?: "not enough free memory or storage"}"
+                try { modelAsset?.close() } catch (_: Exception) {}
+                modelAsset = null
+                status.text = "AI could not start: ${e.message ?: "not enough free memory"}"
                 input.isEnabled = false
                 send.isEnabled = false
             }
@@ -176,8 +171,12 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         scope.cancel()
         // Never free native weights while a completion may still be using them.
-        if (!busy) model?.let { Llama.releaseModel(it) }
+        if (!busy) {
+            model?.let { Llama.releaseModel(it) }
+            try { modelAsset?.close() } catch (_: Exception) {}
+        }
         model = null
+        modelAsset = null
         super.onDestroy()
     }
 
