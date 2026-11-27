@@ -30,7 +30,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         val header = TextView(this).apply {
-            text = "R  RedAI"
+            text = "RED AI"
             textSize = 27f
             setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
