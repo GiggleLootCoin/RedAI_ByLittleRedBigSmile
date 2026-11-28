@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -24,9 +25,11 @@ import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(10, 10, 13)
-    private val panel = Color.rgb(24, 23, 28)
-    private val red = Color.rgb(238, 28, 55)
+    private val bg = Color.rgb(8, 8, 11)
+    private val panel = Color.rgb(20, 19, 24)
+    private val panelRaised = Color.rgb(29, 27, 34)
+    private val red = Color.rgb(239, 31, 59)
+    private val muted = Color.rgb(164, 158, 169)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val history = mutableListOf<Pair<String, String>>()
     private lateinit var conversation: LinearLayout
@@ -44,60 +47,133 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 26, 22, 18)
+            setPadding(dp(20), dp(20), dp(20), dp(14))
             setBackgroundColor(bg)
         }
-        val header = TextView(this).apply {
-            text = "RED AI"
-            textSize = 29f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        }
-        root.addView(header)
-        root.addView(label("LITTLEREDBIGSMILE  /  PRIVATE AI", 10f, red))
-        status = TextView(this).apply {
-            text = "Preparing your private AI…"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
-            setPadding(14, 14, 14, 14)
-            setBackgroundColor(panel)
-        }
-        root.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
-        root.addView(label("YOUR CONVERSATION", 11f, red).also { it.setPadding(0, 22, 0, 10) })
 
-        val scroll = ScrollView(this)
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val mark = TextView(this).apply {
+            text = "R"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            background = rounded(red, 18, Color.rgb(255, 105, 126), 1)
+        }
+        brandRow.addView(mark, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brandText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(label("RED AI", 23f, Color.WHITE, true))
+            addView(label("BY LITTLEREDBIGSMILE", 9f, red, true))
+        }
+        brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
+        val privacyTag = TextView(this).apply {
+            text = "PRIVATE"
+            textSize = 9f
+            letterSpacing = .12f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 190, 199))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
+            background = rounded(Color.rgb(48, 16, 25), 30, Color.rgb(112, 31, 48), 1)
+        }
+        brandRow.addView(privacyTag)
+        root.addView(brandRow)
+
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(17))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(48, 14, 25), Color.rgb(25, 18, 26), Color.rgb(17, 17, 22))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(91, 35, 49))
+            }
+        }
+        intro.addView(label("YOUR SPACE. YOUR INTELLIGENCE.", 10f, Color.rgb(255, 151, 166), true))
+        val headline = label("A quieter kind of powerful.", 22f, Color.WHITE, true)
+        headline.setPadding(0, dp(8), 0, dp(5))
+        intro.addView(headline)
+        intro.addView(label("Talk naturally. Your on-device AI keeps the conversation on this phone.", 13f, Color.rgb(203, 197, 205), false))
+        root.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, 16, Color.rgb(48, 45, 54), 1)
+        }
+        val statusDot = TextView(this).apply {
+            text = "●"
+            textSize = 12f
+            setTextColor(red)
+        }
+        statusCard.addView(statusDot)
+        status = label("Preparing your private AI…", 12f, Color.rgb(225, 219, 228), false)
+        status.setPadding(dp(9), 0, 0, 0)
+        statusCard.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(18), dp(2), dp(9))
+        }
+        section.addView(label("CONVERSATION", 10f, Color.rgb(255, 120, 140), true), LinearLayout.LayoutParams(0, -2, 1f))
+        section.addView(label("ON-DEVICE", 9f, muted, true))
+        root.addView(section)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+        }
         conversation = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 14, 14, 14)
-            setBackgroundColor(panel)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(panel, 18, Color.rgb(42, 40, 47), 1)
         }
         conversation.addView(message("RED AI", "Welcome. Your conversations are processed on this phone."))
         scroll.addView(conversation)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val composer = LinearLayout(this).apply {
+        val composerShell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(6), dp(6))
+            background = rounded(panelRaised, 19, Color.rgb(67, 61, 72), 1)
         }
         input = EditText(this).apply {
             hint = "Message Red AI…"
-            setHintTextColor(Color.LTGRAY)
+            textSize = 15f
+            setHintTextColor(muted)
             setTextColor(Color.WHITE)
             setSingleLine(false)
-            setBackgroundColor(panel)
-            setPadding(12, 10, 12, 10)
+            maxLines = 4
+            setPadding(dp(10), dp(10), dp(8), dp(10))
+            background = null
             isEnabled = false
         }
-        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composerShell.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         send = Button(this).apply {
-            text = "SEND"
+            text = "SEND  ›"
+            textSize = 12f
+            letterSpacing = .06f
             setTextColor(Color.WHITE)
-            setBackgroundColor(red)
+            background = rounded(red, 14, Color.rgb(255, 93, 117), 1)
             isEnabled = false
+            setPadding(dp(13), 0, dp(13), 0)
             setOnClickListener { sendMessage() }
         }
-        composer.addView(send)
-        root.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 12 })
+        composerShell.addView(send, LinearLayout.LayoutParams(-2, dp(48)))
+        root.addView(composerShell, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  OFFLINE READY", 8.5f, muted, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        })
         setContentView(root)
         loadBundledBrain()
     }
@@ -190,19 +266,30 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT, strokeWidth: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (strokeWidth > 0) setStroke(dp(strokeWidth), stroke)
+        }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value
         textSize = size
         setTextColor(color)
-        letterSpacing = 0.12f
+        if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        letterSpacing = if (bold) .07f else 0f
     }
 
     private fun message(who: String, body: String) = TextView(this).apply {
         text = "$who\n$body"
-        textSize = 15f
-        setTextColor(if (who == "YOU") Color.rgb(255, 170, 180) else Color.WHITE)
-        setPadding(12, 12, 12, 12)
-        setBackgroundColor(panel)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 }
+        textSize = 14f
+        setTextColor(if (who == "YOU") Color.rgb(255, 174, 186) else Color.WHITE)
+        setPadding(dp(13), dp(12), dp(13), dp(12))
+        background = rounded(if (who == "YOU") Color.rgb(43, 20, 29) else panelRaised, 14,
+            if (who == "YOU") Color.rgb(99, 39, 53) else Color.rgb(55, 51, 61), 1)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
     }
 }
