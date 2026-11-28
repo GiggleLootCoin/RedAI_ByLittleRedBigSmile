@@ -1,6 +1,8 @@
 package com.littlered.redai
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -10,8 +12,11 @@ import java.net.URL
 import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 import android.view.Gravity
 import android.view.View
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -32,6 +37,8 @@ import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
 
 class MainActivity : Activity() {
+    private companion object { const val VOICE_INPUT_REQUEST = 7412 }
+
     private val bg = Color.rgb(8, 8, 11)
     private val panel = Color.rgb(20, 19, 24)
     private val panelRaised = Color.rgb(29, 27, 34)
@@ -192,6 +199,15 @@ class MainActivity : Activity() {
             isEnabled = false
         }
         composerShell.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        val mic = Button(this).apply {
+            text = "MIC"
+            textSize = 10f
+            setTextColor(Color.rgb(255, 190, 199))
+            background = rounded(Color.rgb(55, 20, 31), 13, Color.rgb(112, 31, 48), 1)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener { startVoiceInput() }
+        }
+        composerShell.addView(mic, LinearLayout.LayoutParams(dp(54), dp(48)).apply { rightMargin = dp(6) })
         send = Button(this).apply {
             text = "SEND  ›"
             textSize = 12f
@@ -310,6 +326,47 @@ class MainActivity : Activity() {
                 input.isEnabled = true
                 send.isEnabled = true
             }
+        }
+    }
+
+    private fun startVoiceInput() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "No Android speech-recognition service is available on this phone."
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message to Red AI")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try {
+            startActivityForResult(intent, VOICE_INPUT_REQUEST)
+            status.text = "LISTENING  •  ANDROID SPEECH INPUT"
+        } catch (_: ActivityNotFoundException) {
+            status.text = "The Android speech-recognition activity is not installed."
+        } catch (error: Exception) {
+            status.text = "Could not start speech input: " + (error.message ?: "unavailable")
+        }
+    }
+
+    @Deprecated("Android activity result callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != VOICE_INPUT_REQUEST) return
+        if (resultCode == Activity.RESULT_OK) {
+            val transcript = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (transcript.isNotBlank()) {
+                val current = input.text.toString().trim()
+                input.setText(if (current.isEmpty()) transcript else current + " " + transcript)
+                input.setSelection(input.text.length)
+                status.text = "VOICE INPUT READY  •  REVIEW AND SEND"
+            } else {
+                status.text = "No speech was recognised. Try again."
+            }
+        } else {
+            status.text = "Voice input cancelled."
         }
     }
 
