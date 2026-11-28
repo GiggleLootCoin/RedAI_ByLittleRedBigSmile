@@ -2,18 +2,21 @@
 
 **Created by LittleRedBigSmile.**
 
-A native Android app with a bundled, offline GGUF inference engine and model. The model is bundled in the APK and copied into the app's private storage on first launch so the native engine can memory-map it reliably. Users do not need to find, import or configure model files.
+A native Android app with a bundled offline GGUF model. The model is included in the APK and copied into private app storage on first launch; users do not need to locate or configure model files.
 
 ## Device target
-- Android 8.0+ application; inference library targets ARM64.
-- Designed for the Samsung Galaxy A12 / Android 12 with a small 0.5B quantized model and a 1,024-token context.
-- CPU-only inference is used for compatibility. Actual speed, memory use and thermal behaviour must still be measured on the physical Galaxy A12.
+- Android 8.0+; ARM64 native inference.
+- Tuned conservatively for the Samsung Galaxy A12 / Android 12 using a 512-token context and two CPU threads to reduce memory pressure.
+- CPU-only inference for broad compatibility. Actual speed, memory use and thermal behaviour still require testing on the physical Galaxy A12.
 
-## Build
-GitHub Actions downloads the licensed model into the build workspace and packages it into the APK. The resulting APK is large (roughly 430 MB plus the application and native runtime). First launch copies the bundled model into private app storage and loads it locally. Allow around 900 MB of free space for installation and first-run extraction. Keep sufficient free storage available.
+## Build and storage
+GitHub Actions downloads the licensed model during the build and packages it into the APK. The APK is roughly 430 MB plus the application and native runtime. First launch copies the model into private app storage. Keep substantial free storage available (around 900 MB is a sensible minimum for install and first-run extraction).
+
+## Current feature boundaries
+This engineering build provides local text chat with the bundled model. It does not yet include web lookup, image generation, image understanding, speech recognition, voice output, or a complete persistent chat-history system. Those features must not be represented as working until they are implemented and tested.
 
 ## Privacy
-The chat inference path is local and does not require an API key or a network connection. This build does not yet provide web lookup, image generation, vision, or speech recognition.
+The local chat inference path does not require an API key or network connection after installation. Building the APK requires internet access on the GitHub Actions runner.
 
 ## Creator
 LittleRedBigSmile
