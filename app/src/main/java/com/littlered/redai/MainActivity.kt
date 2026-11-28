@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val history = mutableListOf<Pair<String, String>>()
     private lateinit var conversation: LinearLayout
+    private lateinit var chatScroll: ScrollView
     private lateinit var status: TextView
     private lateinit var send: Button
     private lateinit var input: EditText
@@ -139,7 +140,7 @@ class MainActivity : Activity() {
         section.addView(clear)
         root.addView(section)
 
-        val scroll = ScrollView(this).apply {
+        chatScroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
         }
@@ -149,8 +150,8 @@ class MainActivity : Activity() {
             background = rounded(panel, 18, Color.rgb(42, 40, 47), 1)
         }
         restoreHistory()
-        scroll.addView(conversation)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        chatScroll.addView(conversation)
+        root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val composerShell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -246,6 +247,7 @@ class MainActivity : Activity() {
         history.add("user" to userText)
         conversation.addView(message("YOU", userText))
         persistHistory()
+        scrollConversationToBottom()
         val prompt = history.takeLast(8).joinToString("\n") { (role, text) ->
             (if (role == "user") "User" else "Assistant") + ": " + text
         } + "\nAssistant:"
@@ -267,6 +269,7 @@ class MainActivity : Activity() {
                 history.add("assistant" to answer)
                 conversation.addView(message("RED AI", answer))
                 persistHistory()
+                scrollConversationToBottom()
                 status.text = "ON-DEVICE AI READY  •  OFFLINE  •  ${"%.1f".format(result.tokensPerSecond)} TOK/S"
             } catch (e: Throwable) {
                 status.text = "Generation error: ${e.message ?: "unknown error"}"
@@ -276,6 +279,12 @@ class MainActivity : Activity() {
                 input.isEnabled = true
                 send.isEnabled = true
             }
+        }
+    }
+
+    private fun scrollConversationToBottom() {
+        if (::chatScroll.isInitialized) {
+            chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
         }
     }
 
@@ -300,6 +309,7 @@ class MainActivity : Activity() {
         if (history.isEmpty()) {
             conversation.addView(message("RED AI", "Welcome. Your conversations are processed on this phone."))
         }
+        scrollConversationToBottom()
     }
 
     private fun persistHistory() {
@@ -321,6 +331,7 @@ class MainActivity : Activity() {
             .edit().remove("messages").apply()
         conversation.removeAllViews()
         conversation.addView(message("RED AI", "A fresh conversation. Your previous chat has been cleared from this app."))
+        scrollConversationToBottom()
         status.text = if (model != null) "ON-DEVICE AI READY  •  OFFLINE" else "Preparing your private AI…"
     }
 
