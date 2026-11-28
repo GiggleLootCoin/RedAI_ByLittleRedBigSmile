@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -54,6 +55,9 @@ class MainActivity : Activity() {
     private var model: LlamaModel? = null
     private var busy = false
     private var webLookupEnabled = false
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
+    private var lastAssistantReply = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -220,11 +224,25 @@ class MainActivity : Activity() {
         }
         composerShell.addView(send, LinearLayout.LayoutParams(-2, dp(48)))
         root.addView(composerShell, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val speak = Button(this).apply {
+            text = "SPEAK LAST REPLY"
+            textSize = 10f
+            setTextColor(Color.rgb(255, 190, 199))
+            background = rounded(Color.rgb(35, 17, 25), 13, Color.rgb(91, 35, 49), 1)
+            setOnClickListener { speakLastReply() }
+        }
+        root.addView(speak, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
         root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  OFFLINE READY", 8.5f, muted, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         })
         setContentView(root)
+        textToSpeech = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val languageResult = textToSpeech?.setLanguage(Locale.getDefault())
+                ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
         loadBundledBrain()
     }
 
@@ -314,6 +332,7 @@ class MainActivity : Activity() {
                 }
                 val answer = result.text.trim().ifEmpty { "I couldn't produce a reply. Please try again." }
                 history.add("assistant" to answer)
+                lastAssistantReply = answer
                 conversation.addView(message("RED AI", answer))
                 persistHistory()
                 scrollConversationToBottom()
@@ -327,6 +346,20 @@ class MainActivity : Activity() {
                 send.isEnabled = true
             }
         }
+    }
+
+    private fun speakLastReply() {
+        val reply = lastAssistantReply
+        if (reply.isBlank()) {
+            status.text = "There is no Red AI reply to speak yet."
+            return
+        }
+        if (!ttsReady || textToSpeech == null) {
+            status.text = "Android text-to-speech is not ready. Check that a system voice is installed."
+            return
+        }
+        textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, Bundle(), "redai-last-reply")
+        status.text = "SPEAKING  •  ANDROID SYSTEM VOICE"
     }
 
     private fun startVoiceInput() {
@@ -441,6 +474,7 @@ class MainActivity : Activity() {
                 val body = item.optString("text")
                 if ((role == "user" || role == "assistant") && body.isNotBlank()) {
                     history.add(role to body)
+                    if (role == "assistant") lastAssistantReply = body
                     conversation.addView(message(if (role == "user") "YOU" else "RED AI", body))
                 }
             }
@@ -469,6 +503,7 @@ class MainActivity : Activity() {
             return
         }
         history.clear()
+        lastAssistantReply = ""
         getSharedPreferences("red_ai_private_chat", MODE_PRIVATE)
             .edit().remove("messages").apply()
         conversation.removeAllViews()
@@ -479,6 +514,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         scope.cancel()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         // Never free native weights while a completion may still be using them.
         if (!busy) model?.let { Llama.releaseModel(it) }
         model = null
