@@ -13,7 +13,7 @@ A native Android app with a bundled offline GGUF model. The model is included in
 GitHub Actions downloads the licensed model during the build and packages it into the APK. The APK is roughly 430 MB plus the application and native runtime. First launch copies the model into private app storage. Keep substantial free storage available (around 900 MB is a sensible minimum for install and first-run extraction).
 
 ## Current feature boundaries
-This engineering build provides local text chat with the bundled model. It does not yet include web lookup, image generation, image understanding, speech recognition, voice output, or a complete persistent chat-history system. Those features must not be represented as working until they are implemented and tested.
+This engineering build provides local text chat with the bundled model and a private on-device conversation history (up to the most recent 60 messages), with a clear-history control. It does not yet include web lookup, image generation, image understanding, speech recognition, or voice output. Those features must not be represented as working until they are implemented and tested.
 
 ## Privacy
 The local chat inference path does not require an API key or network connection after installation. Building the APK requires internet access on the GitHub Actions runner.
