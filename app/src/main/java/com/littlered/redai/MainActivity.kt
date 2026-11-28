@@ -14,6 +14,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -125,6 +127,16 @@ class MainActivity : Activity() {
         }
         section.addView(label("CONVERSATION", 10f, Color.rgb(255, 120, 140), true), LinearLayout.LayoutParams(0, -2, 1f))
         section.addView(label("ON-DEVICE", 9f, muted, true))
+        val clear = TextView(this).apply {
+            text = "  CLEAR"
+            textSize = 9f
+            letterSpacing = .08f
+            setTextColor(Color.rgb(255, 120, 140))
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setPadding(dp(10), dp(6), 0, dp(6))
+            setOnClickListener { clearConversation() }
+        }
+        section.addView(clear)
         root.addView(section)
 
         val scroll = ScrollView(this).apply {
@@ -136,7 +148,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(panel, 18, Color.rgb(42, 40, 47), 1)
         }
-        conversation.addView(message("RED AI", "Welcome. Your conversations are processed on this phone."))
+        restoreHistory()
         scroll.addView(conversation)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -233,6 +245,7 @@ class MainActivity : Activity() {
         input.text.clear()
         history.add("user" to userText)
         conversation.addView(message("YOU", userText))
+        persistHistory()
         val prompt = history.takeLast(8).joinToString("\n") { (role, text) ->
             (if (role == "user") "User" else "Assistant") + ": " + text
         } + "\nAssistant:"
@@ -253,6 +266,7 @@ class MainActivity : Activity() {
                 val answer = result.text.trim().ifEmpty { "I couldn't produce a reply. Please try again." }
                 history.add("assistant" to answer)
                 conversation.addView(message("RED AI", answer))
+                persistHistory()
                 status.text = "ON-DEVICE AI READY  •  OFFLINE  •  ${"%.1f".format(result.tokensPerSecond)} TOK/S"
             } catch (e: Throwable) {
                 status.text = "Generation error: ${e.message ?: "unknown error"}"
@@ -263,6 +277,51 @@ class MainActivity : Activity() {
                 send.isEnabled = true
             }
         }
+    }
+
+    private fun restoreHistory() {
+        val saved = getSharedPreferences("red_ai_private_chat", MODE_PRIVATE)
+            .getString("messages", "[]") ?: "[]"
+        try {
+            val array = JSONArray(saved)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val role = item.optString("role")
+                val body = item.optString("text")
+                if ((role == "user" || role == "assistant") && body.isNotBlank()) {
+                    history.add(role to body)
+                    conversation.addView(message(if (role == "user") "YOU" else "RED AI", body))
+                }
+            }
+        } catch (_: Throwable) {
+            getSharedPreferences("red_ai_private_chat", MODE_PRIVATE)
+                .edit().remove("messages").apply()
+        }
+        if (history.isEmpty()) {
+            conversation.addView(message("RED AI", "Welcome. Your conversations are processed on this phone."))
+        }
+    }
+
+    private fun persistHistory() {
+        val array = JSONArray()
+        history.takeLast(60).forEach { (role, body) ->
+            array.put(JSONObject().put("role", role).put("text", body))
+        }
+        getSharedPreferences("red_ai_private_chat", MODE_PRIVATE)
+            .edit().putString("messages", array.toString()).apply()
+    }
+
+    private fun clearConversation() {
+        if (busy) {
+            status.text = "Wait for the current reply to finish before clearing the conversation."
+            return
+        }
+        history.clear()
+        getSharedPreferences("red_ai_private_chat", MODE_PRIVATE)
+            .edit().remove("messages").apply()
+        conversation.removeAllViews()
+        conversation.addView(message("RED AI", "A fresh conversation. Your previous chat has been cleared from this app."))
+        status.text = if (model != null) "ON-DEVICE AI READY  •  OFFLINE" else "Preparing your private AI…"
     }
 
     override fun onDestroy() {
