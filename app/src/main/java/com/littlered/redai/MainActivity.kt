@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
@@ -105,26 +106,32 @@ class MainActivity : Activity() {
         status.text = "Installing the built-in AI brain… keep Red AI open."
         scope.launch {
             try {
-                val file = File(filesDir, "models/redai.gguf")
-                if (!file.exists() || file.length() < 400_000_000L) {
-                    val dir = file.parentFile ?: throw IllegalStateException("Model folder unavailable")
-                    if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
-                    val partial = File(dir, "redai.gguf.part")
-                    assets.open("models/redai.gguf").use { source ->
-                        FileOutputStream(partial).use { target -> source.copyTo(target, 256 * 1024) }
+                val file = withContext(Dispatchers.IO) {
+                    val modelFile = File(filesDir, "models/redai.gguf")
+                    if (!modelFile.exists() || modelFile.length() < 400_000_000L) {
+                        val dir = modelFile.parentFile ?: throw IllegalStateException("Model folder unavailable")
+                        if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
+                        val partial = File(dir, "redai.gguf.part")
+                        assets.open("models/redai.gguf").use { source ->
+                            FileOutputStream(partial).use { target -> source.copyTo(target, 256 * 1024) }
+                        }
+                        if (partial.length() < 400_000_000L) {
+                            partial.delete()
+                            throw IllegalStateException("The bundled AI model is incomplete")
+                        }
+                        if (modelFile.exists()) modelFile.delete()
+                        if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not install the AI model")
                     }
-                    if (partial.length() < 400_000_000L) {
-                        partial.delete()
-                        throw IllegalStateException("The bundled AI model is incomplete")
-                    }
-                    if (file.exists()) file.delete()
-                    if (!partial.renameTo(file)) throw IllegalStateException("Could not install the AI model")
+                    modelFile
                 }
                 status.text = "Loading the on-device AI engine… first launch can take a little while."
-                model = Llama.loadModel(
-                    modelPath = file.absolutePath,
-                    config = LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0, temperature = 0.7f, topP = 0.9f, topK = 40)
-                )
+                val loadedModel = withContext(Dispatchers.Default) {
+                    Llama.loadModel(
+                        modelPath = file.absolutePath,
+                        config = LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0, temperature = 0.7f, topP = 0.9f, topK = 40)
+                    )
+                }
+                model = loadedModel
                 status.text = "ON-DEVICE AI READY  •  OFFLINE"
                 input.isEnabled = true
                 send.isEnabled = true
@@ -152,12 +159,14 @@ class MainActivity : Activity() {
         status.text = "RED AI IS THINKING…"
         scope.launch {
             try {
-                val result = Llama.complete(
-                    model = activeModel,
-                    prompt = prompt,
-                    systemPrompt = "You are Red AI, a thoughtful, truthful, concise and helpful private assistant. Be clear, kind and intellectually honest.",
-                    maxTokens = 160
-                )
+                val result = withContext(Dispatchers.Default) {
+                    Llama.complete(
+                        model = activeModel,
+                        prompt = prompt,
+                        systemPrompt = "You are Red AI, a thoughtful, truthful, concise and helpful private assistant. Be clear, kind and intellectually honest.",
+                        maxTokens = 160
+                    )
+                }
                 val answer = result.text.trim().ifEmpty { "I couldn't produce a reply. Please try again." }
                 history.add("assistant" to answer)
                 conversation.addView(message("RED AI", answer))
