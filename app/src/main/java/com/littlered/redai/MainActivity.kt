@@ -278,7 +278,10 @@ class MainActivity : Activity() {
             try {
                 val webContext = if (useWebLookup) {
                     status.text = "SEARCHING THE WEB…"
-                    withContext(Dispatchers.IO) { fetchWebContext(userText) }
+                    withContext(Dispatchers.IO) {
+                        runCatching { fetchWebContext(userText) }
+                            .getOrElse { "Web lookup failed: " + (it.message ?: "network unavailable") + ". Answer from local knowledge and do not invent web citations." }
+                    }
                 } else ""
                 val prompt = history.takeLast(8).joinToString("\n") { (role, text) ->
                     (if (role == "user") "User" else "Assistant") + ": " + text
