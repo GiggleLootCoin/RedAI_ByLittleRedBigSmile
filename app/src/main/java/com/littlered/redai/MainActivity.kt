@@ -204,7 +204,7 @@ class MainActivity : Activity() {
                 val loadedModel = withContext(Dispatchers.Default) {
                     Llama.loadModel(
                         modelPath = file.absolutePath,
-                        config = LlamaConfig(contextSize = 1024, threads = 4, gpuLayers = 0, temperature = 0.7f, topP = 0.9f, topK = 40)
+                        config = LlamaConfig(contextSize = 512, threads = 2, gpuLayers = 0, temperature = 0.7f, topP = 0.9f, topK = 40)
                     )
                 }
                 model = loadedModel
