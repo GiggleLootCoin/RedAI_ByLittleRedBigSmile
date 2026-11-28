@@ -184,16 +184,23 @@ class MainActivity : Activity() {
             try {
                 val file = withContext(Dispatchers.IO) {
                     val modelFile = File(filesDir, "models/redai.gguf")
-                    if (!modelFile.exists() || modelFile.length() < 400_000_000L) {
+                    val bundledModelBytes = assets.openFd("models/redai.gguf").use { it.length }
+                    if (!modelFile.exists() || modelFile.length() != bundledModelBytes) {
                         val dir = modelFile.parentFile ?: throw IllegalStateException("Model folder unavailable")
                         if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
+                        val requiredSpace = bundledModelBytes + 96L * 1024L * 1024L
+                        if (dir.usableSpace < requiredSpace) {
+                            val requiredMb = requiredSpace / (1024L * 1024L)
+                            throw IllegalStateException("Not enough free storage. Red AI needs about ${requiredMb} MB free to install its offline brain.")
+                        }
                         val partial = File(dir, "redai.gguf.part")
+                        if (partial.exists()) partial.delete()
                         assets.open("models/redai.gguf").use { source ->
                             FileOutputStream(partial).use { target -> source.copyTo(target, 256 * 1024) }
                         }
-                        if (partial.length() < 400_000_000L) {
+                        if (partial.length() != bundledModelBytes) {
                             partial.delete()
-                            throw IllegalStateException("The bundled AI model is incomplete")
+                            throw IllegalStateException("The bundled AI model copy is incomplete. Free up storage and try again.")
                         }
                         if (modelFile.exists()) modelFile.delete()
                         if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not install the AI model")
