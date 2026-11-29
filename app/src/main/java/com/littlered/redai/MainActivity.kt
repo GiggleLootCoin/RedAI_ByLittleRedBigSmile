@@ -546,11 +546,16 @@ class MainActivity : Activity() {
                     val rawHref = attr(attrs, "href") ?: return@mapNotNull null
                     val title = plain(match.groupValues[2])
                     if (title.isBlank()) return@mapNotNull null
-                    val resolved = when {
+                    val absoluteHref = when {
                         rawHref.startsWith("//") -> "https:$rawHref"
-                        rawHref.startsWith("/l/") -> android.net.Uri.parse("https://duckduckgo.com$rawHref").getQueryParameter("uddg") ?: rawHref
+                        rawHref.startsWith("/") -> "https://duckduckgo.com$rawHref"
                         else -> rawHref
                     }
+                    val parsedHref = android.net.Uri.parse(absoluteHref)
+                    val resolved = if (parsedHref.host?.endsWith("duckduckgo.com") == true &&
+                        parsedHref.path?.startsWith("/l/") == true) {
+                        parsedHref.getQueryParameter("uddg") ?: absoluteHref
+                    } else absoluteHref
                     if (!resolved.startsWith("https://") && !resolved.startsWith("http://")) return@mapNotNull null
                     title to resolved
                 }.take(6).toList()
