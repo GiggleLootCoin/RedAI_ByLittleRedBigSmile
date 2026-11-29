@@ -6,6 +6,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: red-ai-android-${{ github.ref }}
   cancel-in-progress: true
@@ -37,6 +40,27 @@ jobs:
           MODEL_BYTES="$(stat -c%s app/src/main/assets/models/redai.gguf)"
           echo "Bundled model bytes: $MODEL_BYTES"
           test "$MODEL_BYTES" -gt 400000000
+      - name: Publish pinned offline AI brain for lightweight installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sha256sum app/src/main/assets/models/redai.gguf | tee redai-model-sha256.txt
+          cat > REDAI-MODEL-LICENSE.txt <<'LICENSE'
+          The bundled language model is distributed under the Apache License, Version 2.0.
+          Copyright and notices for the model are retained with the upstream model repository.
+          The application code and branding are separate from the model weights.
+          See https://www.apache.org/licenses/LICENSE-2.0 for the license text.
+          LICENSE
+          gh release view redai-brain-v1 >/dev/null 2>&1 || gh release create redai-brain-v1 \
+            --title "Red AI — Offline Brain" \
+            --notes "Pinned GGUF model asset used by Red AI's local inference runtime. The Android app downloads this fixed asset on first setup and caches it privately for offline use."
+          gh release upload redai-brain-v1 \
+            app/src/main/assets/models/redai.gguf \
+            redai-model-sha256.txt \
+            REDAI-MODEL-LICENSE.txt \
+            --clobber
+          echo "Published pinned offline AI brain."
       - name: Build debug APK with bundled local AI engine and model
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
