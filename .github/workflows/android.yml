@@ -50,12 +50,7 @@ jobs:
           MODEL_BYTES="$(stat -c%s app/src/main/assets/models/redai.gguf)"
           grep -Fq "const val BRAIN_SHA256 = \"$MODEL_SHA\"" app/src/main/java/com/littlered/redai/MainActivity.kt
           grep -Fq "const val BRAIN_BYTES = ${MODEL_BYTES}L" app/src/main/java/com/littlered/redai/MainActivity.kt
-          cat > REDAI-MODEL-LICENSE.txt <<'LICENSE'
-          The bundled language model is distributed under the Apache License, Version 2.0.
-          Copyright and notices for the model are retained with the upstream model repository.
-          The application code and branding are separate from the model weights.
-          See https://www.apache.org/licenses/LICENSE-2.0 for the license text.
-          LICENSE
+          cp LICENSE-APACHE-2.0.txt REDAI-MODEL-LICENSE.txt
           gh release view redai-brain-v1 >/dev/null 2>&1 || gh release create redai-brain-v1 \
             --title "Red AI — Offline Brain" \
             --notes "Pinned GGUF model asset used by Red AI's local inference runtime. The Android app downloads this fixed asset on first setup and caches it privately for offline use."
