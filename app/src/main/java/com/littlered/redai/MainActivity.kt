@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         }
         brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         val privacyTag = TextView(this).apply {
-            text = "PRIVATE"
+            text = "LOCAL CHAT"
             textSize = 9f
             letterSpacing = .12f
             gravity = Gravity.CENTER
@@ -257,7 +257,7 @@ class MainActivity : Activity() {
             setOnClickListener { chooseTtsVoice() }
         }
         root.addView(chooseVoice, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-        root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  OFFLINE READY", 8.5f, muted, true).apply {
+        root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  WEB OPTIONAL", 8.5f, muted, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         })
@@ -456,7 +456,7 @@ class MainActivity : Activity() {
                 conversation.addView(message("RED AI", answer))
                 persistHistory()
                 scrollConversationToBottom()
-                status.text = "ON-DEVICE AI READY  •  OFFLINE  •  ${"%.1f".format(result.tokensPerSecond)} TOK/S"
+                status.text = if (useWebLookup) "ON-DEVICE AI READY  •  WEB SOURCES USED  •  ${"%.1f".format(result.tokensPerSecond)} TOK/S" else "ON-DEVICE AI READY  •  OFFLINE  •  ${"%.1f".format(result.tokensPerSecond)} TOK/S"
             } catch (e: Throwable) {
                 status.text = "Generation error: ${e.message ?: "unknown error"}"
                 conversation.addView(message("RED AI", "I couldn't complete that reply. Please try again."))
