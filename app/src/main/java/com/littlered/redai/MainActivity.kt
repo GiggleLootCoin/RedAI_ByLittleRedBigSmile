@@ -418,7 +418,7 @@ class MainActivity : Activity() {
                 val anchors = Regex("<a\\b([^>]*)>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 val snippets = Regex("<(?:a|div)\\b([^>]*)>(.*?)</(?:a|div)>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 fun attr(attrs: String, name: String): String? =
-                    Regex(name + """\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    Regex(name + """\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
                         .find(attrs)?.groupValues?.get(1)
                 fun plain(value: String): String {
                     return value.replace(Regex("<[^>]+>"), " ")
@@ -451,7 +451,7 @@ class MainActivity : Activity() {
                 if (resultLinks.isNotEmpty()) {
                     return resultLinks.mapIndexed { index, result ->
                         val snippet = snippetTexts.getOrNull(index).orEmpty()
-                        result.first + if (snippet.isNotBlank()) ": $snippet" else "" + "\\nSource: " + result.second
+                        result.first + (if (snippet.isNotBlank()) ": $snippet" else "") + "\nSource: " + result.second
                     }.joinToString("\\n\\n").take(4200)
                 }
             }
