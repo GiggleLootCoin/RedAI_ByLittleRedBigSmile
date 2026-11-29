@@ -87,3 +87,13 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           compression-level: 0
+      - name: Publish installable GitHub release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view redai-v0.3.0-preview >/dev/null 2>&1 || gh release create redai-v0.3.0-preview \
+            --title "Red AI v0.3.0 Preview" \
+            --notes "Lightweight ARM64 Android preview. The APK is under 80 MB; the fixed 409 MiB offline brain downloads on first setup, is SHA-256 verified, and is cached privately for offline use. Includes local chat, chat history, optional DuckDuckGo web lookup, Android speech dictation and Android text-to-speech. Image generation and image understanding are not included in this preview. CI debug signing is not a stable production signing key."
+          gh release upload redai-v0.3.0-preview app/build/outputs/apk/debug/app-debug.apk --clobber
