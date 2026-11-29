@@ -46,6 +46,10 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum app/src/main/assets/models/redai.gguf | tee redai-model-sha256.txt
+          MODEL_SHA="$(cut -d' ' -f1 redai-model-sha256.txt)"
+          MODEL_BYTES="$(stat -c%s app/src/main/assets/models/redai.gguf)"
+          grep -Fq "const val BRAIN_SHA256 = \"$MODEL_SHA\"" app/src/main/java/com/littlered/redai/MainActivity.kt
+          grep -Fq "const val BRAIN_BYTES = ${MODEL_BYTES}L" app/src/main/java/com/littlered/redai/MainActivity.kt
           cat > REDAI-MODEL-LICENSE.txt <<'LICENSE'
           The bundled language model is distributed under the Apache License, Version 2.0.
           Copyright and notices for the model are retained with the upstream model repository.
