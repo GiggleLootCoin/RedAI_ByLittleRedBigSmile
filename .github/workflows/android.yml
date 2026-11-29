@@ -61,11 +61,25 @@ jobs:
             REDAI-MODEL-LICENSE.txt \
             --clobber
           echo "Published pinned offline AI brain."
-      - name: Build debug APK with bundled local AI engine and model
+      - name: Keep the large GGUF brain out of the installer
+        run: |
+          set -euo pipefail
+          rm -f app/src/main/assets/models/redai.gguf
+          test ! -e app/src/main/assets/models/redai.gguf
+      - name: Build lightweight debug APK with the local AI engine
+
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: gradle --no-daemon assembleDebug
+      - name: Verify lightweight APK package
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          SIZE="$(stat -c%s "$APK")"
+          echo "Lightweight Red AI APK bytes: $SIZE"
+          test "$SIZE" -lt 80000000
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
