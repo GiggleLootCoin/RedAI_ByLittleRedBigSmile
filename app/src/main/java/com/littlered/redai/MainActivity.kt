@@ -39,7 +39,12 @@ import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
 
 class MainActivity : Activity() {
-    private companion object { const val VOICE_INPUT_REQUEST = 7412 }
+    private companion object {
+        const val VOICE_INPUT_REQUEST = 7412
+        const val BRAIN_BYTES = 428730208L
+        const val BRAIN_SHA256 = "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
+        const val BRAIN_URL = "https://github.com/GiggleLootCoin/RedAI_ByLittleRedBigSmile/releases/download/redai-brain-v1/redai.gguf"
+    }
 
     private val bg = Color.rgb(8, 8, 11)
     private val panel = Color.rgb(20, 19, 24)
@@ -256,12 +261,6 @@ class MainActivity : Activity() {
             }
         }
         loadBundledBrain()
-    }
-
-    private companion object {
-        const val BRAIN_BYTES = 428730208L
-        const val BRAIN_SHA256 = "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
-        const val BRAIN_URL = "https://github.com/GiggleLootCoin/RedAI_ByLittleRedBigSmile/releases/download/redai-brain-v1/redai.gguf"
     }
 
     private fun loadBundledBrain() {
