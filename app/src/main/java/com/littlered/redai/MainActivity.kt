@@ -249,6 +249,14 @@ class MainActivity : Activity() {
             setOnClickListener { speakLastReply() }
         }
         root.addView(speak, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
+        val chooseVoice = Button(this).apply {
+            text = "CHOOSE SPEAKING VOICE"
+            textSize = 10f
+            setTextColor(Color.rgb(255, 190, 199))
+            background = rounded(Color.rgb(27, 22, 29), 13, Color.rgb(91, 35, 49), 1)
+            setOnClickListener { chooseTtsVoice() }
+        }
+        root.addView(chooseVoice, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
         root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  OFFLINE READY", 8.5f, muted, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
@@ -258,6 +266,9 @@ class MainActivity : Activity() {
             if (result == TextToSpeech.SUCCESS) {
                 val languageResult = textToSpeech?.setLanguage(Locale.getDefault())
                 ttsReady = languageResult != TextToSpeech.LANG_MISSING_DATA && languageResult != TextToSpeech.LANG_NOT_SUPPORTED
+                val savedVoiceName = getSharedPreferences("red_ai_voice", MODE_PRIVATE).getString("voice_name", null)
+                val savedVoice = textToSpeech?.voices?.firstOrNull { it.name == savedVoiceName }
+                if (savedVoice != null) textToSpeech?.voice = savedVoice
             }
         }
         loadBundledBrain()
@@ -455,6 +466,41 @@ class MainActivity : Activity() {
                 send.isEnabled = true
             }
         }
+    }
+
+    private fun chooseTtsVoice() {
+        val engine = textToSpeech
+        if (!ttsReady || engine == null) {
+            status.text = "Android text-to-speech is still starting or no system voice is installed."
+            return
+        }
+        val allVoices = engine.voices?.toList().orEmpty()
+        val englishVoices = allVoices.filter { it.locale.language.equals("en", ignoreCase = true) }
+        val choices = (if (englishVoices.isNotEmpty()) englishVoices else allVoices)
+            .sortedWith(compareBy({ it.locale.displayName }, { it.name }))
+        if (choices.isEmpty()) {
+            status.text = "No selectable Android system voices were found. Install another voice in Android text-to-speech settings."
+            return
+        }
+        val labels = choices.map { voice ->
+            val locale = voice.locale.displayName.ifBlank { voice.locale.toLanguageTag() }
+            "$locale  •  ${voice.name}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("CHOOSE AN ANDROID SPEAKING VOICE")
+            .setItems(labels) { _, which ->
+                val selected = choices[which]
+                val result = engine.setVoice(selected)
+                if (result == TextToSpeech.SUCCESS) {
+                    getSharedPreferences("red_ai_voice", MODE_PRIVATE)
+                        .edit().putString("voice_name", selected.name).apply()
+                    status.text = "SPEAKING VOICE SET  •  ${selected.locale.displayName}"
+                } else {
+                    status.text = "That Android voice could not be selected. Try another installed voice."
+                }
+            }
+            .setNegativeButton("CANCEL", null)
+            .show()
     }
 
     private fun speakLastReply() {
