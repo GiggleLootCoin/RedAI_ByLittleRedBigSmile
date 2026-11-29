@@ -2,7 +2,7 @@
 
 **Created by LittleRedBigSmile.**
 
-A native Android app with a bundled offline GGUF model. The model is included in the APK and copied into private app storage on first launch; users do not need to locate or configure model files.
+A native Android app with a fixed, build-pinned offline GGUF brain. The lightweight APK does not bundle the large weights; the app downloads the same verified model automatically during first setup and stores it in private app storage. Users never need to find, upload or configure model files.
 
 ## Device target
 - Android 8.0+; ARM64 native inference.
@@ -10,13 +10,13 @@ A native Android app with a bundled offline GGUF model. The model is included in
 - CPU-only inference for broad compatibility. Actual speed, memory use and thermal behaviour still require testing on the physical Galaxy A12.
 
 ## Build and storage
-GitHub Actions downloads the licensed model during the build and packages it into the APK. The APK is roughly 430 MB plus the application and native runtime. First launch copies the model into private app storage. Keep substantial free storage available (around 900 MB is a sensible minimum for install and first-run extraction).
+GitHub Actions downloads the model during the build and publishes it as a pinned GitHub release asset. The Android installer is kept below 80 MB. First setup downloads the approximately 409 MiB brain over the internet, verifies its SHA-256, and caches it privately. Use Wi-Fi and keep at least 600 MB free. After setup, local chat works offline.
 
 ## Current feature boundaries
 This engineering build provides local text chat with the bundled model and a private on-device conversation history (up to the most recent 60 messages), with a clear-history control. It includes optional DuckDuckGo instant-answer web lookup when the WEB toggle is enabled; this is a lightweight source/snippet lookup, not a full browser or comprehensive search engine. It also includes speech dictation through the Android speech-recognition service (offline recognition is requested where supported) and local speech playback through the Android system text-to-speech voice. Voice quality and offline availability depend on the speech engines and language packs installed on the phone. It does not yet include image generation or image understanding. Those features must not be represented as working until they are implemented and tested.
 
 ## Privacy
-The local chat inference path does not require an API key or network connection after installation. Optional WEB lookup sends the search query to DuckDuckGo and requires an internet connection; leave WEB off for fully offline chat. Voice dictation and playback use Android's installed system speech services and do not require a Red AI API key. Building the APK requires internet access on the GitHub Actions runner.
+The local chat inference path does not require an API key or network connection after installation. Optional WEB lookup sends the search query to DuckDuckGo and requires an internet connection; leave WEB off for fully offline chat. Voice dictation and playback use Android's installed system speech services and do not require a Red AI API key. Building the APK and publishing the fixed brain require internet access on the GitHub Actions runner. First-time installation requires internet access only to fetch the brain; subsequent local chat does not.
 
 ## Creator
 LittleRedBigSmile
