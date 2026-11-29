@@ -403,12 +403,70 @@ class MainActivity : Activity() {
 
     private fun fetchWebContext(query: String): String {
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = URL("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_html=1&skip_disambig=1")
-        val connection = (url.openConnection() as HttpURLConnection).apply {
+        val searchUrl = URL("https://html.duckduckgo.com/html/?q=" + encoded)
+        val searchConnection = (searchUrl.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
             readTimeout = 18000
-            setRequestProperty("User-Agent", "RedAI-Android/0.3")
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+        }
+        try {
+            if (searchConnection.responseCode in 200..299) {
+                val html = searchConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val anchors = Regex("<a\\b([^>]*)>(.*?)</a>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                val snippets = Regex("<(?:a|div)\\b([^>]*)>(.*?)</(?:a|div)>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                fun attr(attrs: String, name: String): String? =
+                    Regex(name + """\\s*=\\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                        .find(attrs)?.groupValues?.get(1)
+                fun plain(value: String): String {
+                    return value.replace(Regex("<[^>]+>"), " ")
+                        .replace("&amp;", "&").replace("&quot;", "\"")
+                        .replace("&#39;", "'").replace("&#x27;", "'")
+                        .replace("&lt;", "<").replace("&gt;", ">")
+                        .replace("&nbsp;", " ").replace(Regex("\\s+"), " ")
+                        .trim()
+                }
+                val resultLinks = anchors.findAll(html).mapNotNull { match ->
+                    val attrs = match.groupValues[1]
+                    val classes = attr(attrs, "class").orEmpty()
+                    if (!classes.split(Regex("\\s+")).contains("result__a")) return@mapNotNull null
+                    val rawHref = attr(attrs, "href") ?: return@mapNotNull null
+                    val title = plain(match.groupValues[2])
+                    if (title.isBlank()) return@mapNotNull null
+                    val resolved = when {
+                        rawHref.startsWith("//") -> "https:$rawHref"
+                        rawHref.startsWith("/l/") -> android.net.Uri.parse("https://duckduckgo.com$rawHref").getQueryParameter("uddg") ?: rawHref
+                        else -> rawHref
+                    }
+                    if (!resolved.startsWith("https://") && !resolved.startsWith("http://")) return@mapNotNull null
+                    title to resolved
+                }.take(6).toList()
+                val snippetTexts = snippets.findAll(html).mapNotNull { match ->
+                    val classes = attr(match.groupValues[1], "class").orEmpty()
+                    if (!classes.split(Regex("\\s+")).contains("result__snippet")) return@mapNotNull null
+                    plain(match.groupValues[2]).takeIf { it.isNotBlank() }
+                }.toList()
+                if (resultLinks.isNotEmpty()) {
+                    return resultLinks.mapIndexed { index, result ->
+                        val snippet = snippetTexts.getOrNull(index).orEmpty()
+                        result.first + if (snippet.isNotBlank()) ": $snippet" else "" + "\\nSource: " + result.second
+                    }.joinToString("\\n\\n").take(4200)
+                }
+            }
+        } finally {
+            searchConnection.disconnect()
+        }
+
+        // DuckDuckGo's instant-answer endpoint is a fallback for topics where
+        // its HTML results page cannot be reached or parsed.
+        val instantUrl = URL("https://api.duckduckgo.com/?q=" + encoded + "&format=json&no_html=1&skip_disambig=1")
+        val connection = (instantUrl.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 18000
+            setRequestProperty("User-Agent", "RedAI-Android/0.4")
             setRequestProperty("Accept", "application/json")
         }
         try {
@@ -421,7 +479,7 @@ class MainActivity : Activity() {
             if (abstractText.isNotBlank()) {
                 val heading = root.optString("Heading").ifBlank { "Instant answer" }
                 val source = root.optString("AbstractURL")
-                lines.add(heading + ": " + abstractText + if (source.isNotBlank()) "\nSource: " + source else "")
+                lines.add(heading + ": " + abstractText + if (source.isNotBlank()) "\\nSource: " + source else "")
             }
             val results = root.optJSONArray("Results") ?: JSONArray()
             for (i in 0 until results.length()) {
@@ -429,7 +487,7 @@ class MainActivity : Activity() {
                 val item = results.optJSONObject(i) ?: continue
                 val text = item.optString("Text")
                 val source = item.optString("FirstURL")
-                if (text.isNotBlank()) lines.add(text + if (source.isNotBlank()) "\nSource: " + source else "")
+                if (text.isNotBlank()) lines.add(text + if (source.isNotBlank()) "\\nSource: " + source else "")
             }
             fun addTopics(items: JSONArray?) {
                 if (items == null || lines.size >= 5) return
@@ -442,14 +500,14 @@ class MainActivity : Activity() {
                     } else {
                         val text = item.optString("Text")
                         val source = item.optString("FirstURL")
-                        if (text.isNotBlank()) lines.add(text + if (source.isNotBlank()) "\nSource: " + source else "")
+                        if (text.isNotBlank()) lines.add(text + if (source.isNotBlank()) "\\nSource: " + source else "")
                     }
                 }
             }
             addTopics(root.optJSONArray("RelatedTopics"))
             return if (lines.isEmpty()) {
-                "DuckDuckGo returned no concise instant-answer snippets for this query. Do not invent web sources; answer from existing knowledge and say that web results were unavailable."
-            } else lines.joinToString("\n\n").take(2600)
+                "DuckDuckGo returned no readable search snippets for this query. Do not invent web sources; answer from existing knowledge and say that web results were unavailable."
+            } else lines.joinToString("\\n\\n").take(4200)
         } finally {
             connection.disconnect()
         }
