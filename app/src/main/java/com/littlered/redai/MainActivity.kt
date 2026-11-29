@@ -452,7 +452,7 @@ class MainActivity : Activity() {
                     return resultLinks.mapIndexed { index, result ->
                         val snippet = snippetTexts.getOrNull(index).orEmpty()
                         result.first + (if (snippet.isNotBlank()) ": $snippet" else "") + "\nSource: " + result.second
-                    }.joinToString("\\n\\n").take(4200)
+                    }.joinToString("\n\n").take(4200)
                 }
             }
         } finally {
