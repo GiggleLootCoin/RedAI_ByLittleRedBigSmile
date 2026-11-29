@@ -475,11 +475,12 @@ class MainActivity : Activity() {
             return
         }
         val allVoices = engine.voices?.toList().orEmpty()
-        val englishVoices = allVoices.filter { it.locale.language.equals("en", ignoreCase = true) }
-        val choices = (if (englishVoices.isNotEmpty()) englishVoices else allVoices)
+        val offlineVoices = allVoices.filter { !it.isNetworkConnectionRequired }
+        val englishVoices = offlineVoices.filter { it.locale.language.equals("en", ignoreCase = true) }
+        val choices = if (englishVoices.isNotEmpty()) englishVoices else offlineVoices
             .sortedWith(compareBy({ it.locale.displayName }, { it.name }))
         if (choices.isEmpty()) {
-            status.text = "No selectable Android system voices were found. Install another voice in Android text-to-speech settings."
+            status.text = "No offline Android system voices were found. Install an offline voice package in Android text-to-speech settings."
             return
         }
         val labels = choices.map { voice ->
