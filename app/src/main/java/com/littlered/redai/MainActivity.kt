@@ -1,6 +1,7 @@
 package com.littlered.redai
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -25,6 +26,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +52,8 @@ class MainActivity : Activity() {
     private lateinit var chatScroll: ScrollView
     private lateinit var status: TextView
     private lateinit var send: Button
+    private lateinit var modelSetupButton: Button
+    private var modelLoading = false
     private lateinit var input: EditText
     private var model: LlamaModel? = null
     private var busy = false
@@ -135,6 +140,15 @@ class MainActivity : Activity() {
         status.setPadding(dp(9), 0, 0, 0)
         statusCard.addView(status, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(statusCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        modelSetupButton = Button(this).apply {
+            text = "DOWNLOAD OFFLINE BRAIN"
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(105, 24, 43), 14, Color.rgb(239, 70, 94), 1)
+            visibility = View.GONE
+            setOnClickListener { showModelDownloadPrompt() }
+        }
+        root.addView(modelSetupButton, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
 
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -244,35 +258,45 @@ class MainActivity : Activity() {
         loadBundledBrain()
     }
 
+    private companion object {
+        const val BRAIN_BYTES = 428730208L
+        const val BRAIN_SHA256 = "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed"
+        const val BRAIN_URL = "https://github.com/GiggleLootCoin/RedAI_ByLittleRedBigSmile/releases/download/redai-brain-v1/redai.gguf"
+    }
+
     private fun loadBundledBrain() {
-        status.text = "Installing the built-in AI brain… keep Red AI open."
+        if (model != null || modelLoading) return
+        val modelFile = File(filesDir, "models/redai.gguf")
+        if (!modelFile.isFile || modelFile.length() != BRAIN_BYTES) {
+            showModelDownloadPrompt()
+        } else {
+            downloadAndLoadBrain()
+        }
+    }
+
+    private fun showModelDownloadPrompt() {
+        if (modelLoading || model != null) return
+        modelSetupButton.visibility = View.VISIBLE
+        AlertDialog.Builder(this)
+            .setTitle("SET UP RED AI")
+            .setMessage("Red AI's offline brain is a one-time download of about 409 MiB. It is verified and stored privately on this phone; after setup, local chat works offline. Please use Wi-Fi and keep at least 600 MB free.")
+            .setNegativeButton("NOT NOW") { _, _ ->
+                status.text = "Offline brain not installed yet. Connect to Wi-Fi and tap DOWNLOAD OFFLINE BRAIN when ready."
+            }
+            .setPositiveButton("DOWNLOAD") { _, _ -> downloadAndLoadBrain() }
+            .show()
+    }
+
+    private fun downloadAndLoadBrain() {
+        if (modelLoading || model != null) return
+        modelLoading = true
+        modelSetupButton.visibility = View.GONE
+        input.isEnabled = false
+        send.isEnabled = false
+        status.text = "CHECKING OFFLINE BRAIN…"
         scope.launch {
             try {
-                val file = withContext(Dispatchers.IO) {
-                    val modelFile = File(filesDir, "models/redai.gguf")
-                    val bundledModelBytes = assets.openFd("models/redai.gguf").use { it.length }
-                    if (!modelFile.exists() || modelFile.length() != bundledModelBytes) {
-                        val dir = modelFile.parentFile ?: throw IllegalStateException("Model folder unavailable")
-                        if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
-                        val requiredSpace = bundledModelBytes + 96L * 1024L * 1024L
-                        if (dir.usableSpace < requiredSpace) {
-                            val requiredMb = requiredSpace / (1024L * 1024L)
-                            throw IllegalStateException("Not enough free storage. Red AI needs about ${requiredMb} MB free to install its offline brain.")
-                        }
-                        val partial = File(dir, "redai.gguf.part")
-                        if (partial.exists()) partial.delete()
-                        assets.open("models/redai.gguf").use { source ->
-                            FileOutputStream(partial).use { target -> source.copyTo(target, 256 * 1024) }
-                        }
-                        if (partial.length() != bundledModelBytes) {
-                            partial.delete()
-                            throw IllegalStateException("The bundled AI model copy is incomplete. Free up storage and try again.")
-                        }
-                        if (modelFile.exists()) modelFile.delete()
-                        if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not install the AI model")
-                    }
-                    modelFile
-                }
+                val file = ensureBrainInstalled()
                 status.text = "Loading the on-device AI engine… first launch can take a little while."
                 val loadedModel = withContext(Dispatchers.Default) {
                     Llama.loadModel(
@@ -284,12 +308,100 @@ class MainActivity : Activity() {
                 status.text = "ON-DEVICE AI READY  •  OFFLINE"
                 input.isEnabled = true
                 send.isEnabled = true
+                modelSetupButton.visibility = View.GONE
             } catch (e: Throwable) {
-                status.text = "AI could not start: ${e.message ?: "not enough free memory or storage"}"
+                status.text = "AI setup failed: ${e.message ?: "check Wi-Fi, storage and device memory"}"
                 input.isEnabled = false
                 send.isEnabled = false
+                modelSetupButton.text = "RETRY OFFLINE BRAIN SETUP"
+                modelSetupButton.visibility = View.VISIBLE
+            } finally {
+                modelLoading = false
             }
         }
+    }
+
+    private suspend fun ensureBrainInstalled(): File = withContext(Dispatchers.IO) {
+        val modelFile = File(filesDir, "models/redai.gguf")
+        val dir = modelFile.parentFile ?: throw IllegalStateException("Model folder unavailable")
+        if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Cannot create model folder")
+        if (modelFile.isFile && modelFile.length() == BRAIN_BYTES &&
+            sha256File(modelFile).equals(BRAIN_SHA256, ignoreCase = true)) {
+            return@withContext modelFile
+        }
+        val requiredSpace = BRAIN_BYTES + 96L * 1024L * 1024L
+        if (dir.usableSpace < requiredSpace) {
+            val requiredMb = requiredSpace / (1024L * 1024L)
+            throw IllegalStateException("Not enough free storage. Red AI needs about ${requiredMb} MB free to download and install its offline brain.")
+        }
+        val partial = File(dir, "redai.gguf.part")
+        if (partial.exists()) partial.delete()
+        val connection = (URL(BRAIN_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 30000
+            readTimeout = 120000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "RedAI-Android/0.5")
+        }
+        try {
+            val response = connection.responseCode
+            if (response !in 200..299) throw IllegalStateException("Brain download returned HTTP $response")
+            val contentLength = connection.contentLengthLong
+            if (contentLength > 0L && contentLength != BRAIN_BYTES) {
+                throw IllegalStateException("The published offline brain has an unexpected file size.")
+            }
+            connection.inputStream.use { source ->
+                FileOutputStream(partial).use { target ->
+                    val buffer = ByteArray(256 * 1024)
+                    var downloaded = 0L
+                    var lastUpdate = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        target.write(buffer, 0, count)
+                        downloaded += count
+                        if (downloaded - lastUpdate >= 8L * 1024L * 1024L) {
+                            lastUpdate = downloaded
+                            val percent = (downloaded * 100L / BRAIN_BYTES).coerceIn(0L, 100L)
+                            runOnUiThread { status.text = "DOWNLOADING OFFLINE BRAIN  •  $percent%  •  ${downloaded / (1024L * 1024L)} / ${BRAIN_BYTES / (1024L * 1024L)} MB" }
+                        }
+                    }
+                    target.fd.sync()
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+        if (!partial.isFile || partial.length() != BRAIN_BYTES) {
+            partial.delete()
+            throw IllegalStateException("The offline brain download was incomplete. Check Wi-Fi and retry.")
+        }
+        if (!sha256File(partial).equals(BRAIN_SHA256, ignoreCase = true)) {
+            partial.delete()
+            throw IllegalStateException("The offline brain failed its SHA-256 integrity check. Retry the download.")
+        }
+        if (modelFile.exists() && !modelFile.delete()) {
+            partial.delete()
+            throw IllegalStateException("Could not replace the previous offline brain.")
+        }
+        if (!partial.renameTo(modelFile)) {
+            partial.delete()
+            throw IllegalStateException("Could not install the offline brain into private storage.")
+        }
+        modelFile
+    }
+
+    private fun sha256File(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(256 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
     private fun sendMessage() {
