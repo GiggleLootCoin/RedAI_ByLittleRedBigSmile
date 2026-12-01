@@ -1,26 +1,48 @@
-# Red AI
+# RedAI
 
 **Created by LittleRedBigSmile.**
 
-A native Android app with a fixed, build-pinned offline GGUF brain. The lightweight APK does not bundle the large weights; the app downloads the same verified model automatically during first setup and stores it in private app storage. Users never need to find, upload or configure model files.
+RedAI is a native Android AI companion with two complementary brains:
+
+- **Online brain (optional):** connects to a user-selected OpenAI-compatible HTTPS provider for stronger general reasoning, longer answers and more demanding tasks. Credentials are encrypted using Android Keystore. The user controls the provider, model and any applicable free quota or charges.
+- **Offline brain:** a fixed, build-pinned Qwen2.5 0.5B Instruct GGUF model, downloaded once and verified with SHA-256. It provides basic private chat when the phone is offline or the online provider is not configured or unavailable.
+
+The online brain is attempted first when configured. If it fails, RedAI falls back to the local model when installed. Web lookup remains optional and its retrieved text is passed to whichever brain answers.
 
 ## Device target
 - Android 8.0+; ARM64 native inference.
-- Tuned conservatively for the Samsung Galaxy A12 / Android 12 using a 512-token context and two CPU threads to reduce memory pressure.
-- CPU-only inference for broad compatibility. Actual speed, memory use and thermal behaviour still require testing on the physical Galaxy A12.
+- Tuned conservatively for Samsung Galaxy A12 / Android 12 with CPU inference and a small local context.
+- A 0.5B local model is deliberately modest: it is not equivalent to a large cloud model. The optional online brain is the route to stronger capability on lower-powered phones.
+- Physical Galaxy A12 performance, thermal behaviour and memory use still require device testing.
 
-## Build and storage
-GitHub Actions downloads the model during the build and publishes it as a pinned GitHub release asset. The Android installer is kept below 80 MB. First setup downloads the approximately 409 MiB brain over the internet, verifies its SHA-256, and caches it privately. Use Wi-Fi and keep at least 600 MB free. After setup, local chat works offline. The installable APK is published under the `redai-v0.3.0-preview` GitHub release.
+## Online brain setup
+Open **BRAIN SETTINGS** in the app and enter:
+1. An OpenAI-compatible HTTPS API endpoint (base URL or full `/chat/completions` URL).
+2. The exact model identifier supplied by that provider.
+3. Your API key.
 
-## Current feature boundaries
-This engineering build provides local text chat with the bundled model and a private on-device conversation history (up to the most recent 60 messages), with a clear-history control. It includes optional DuckDuckGo instant-answer web lookup when the WEB toggle is enabled; this is a lightweight source/snippet lookup, not a full browser or comprehensive search engine. It also includes speech dictation through the Android speech-recognition service (offline recognition is requested where supported) and local speech playback through the Android system text-to-speech engine, with a picker for voices already installed on the phone. Voice quality and offline availability depend on the speech engines and language packs installed on the phone. It does not yet include image generation or image understanding. Those features must not be represented as working until they are implemented and tested.
+RedAI does not bundle a paid provider or promise unlimited free inference. Some providers offer free quotas; availability, limits and terms can change. Never share your API key. RedAI stores it encrypted with Android Keystore, not as plain-text preferences. Clear Online Brain removes the saved provider credentials.
 
-## Installation and update note
+## Offline brain setup
+The lightweight APK does not bundle the large model weights. The app downloads the fixed model automatically during first setup, verifies its expected byte size and SHA-256, and caches it in private app storage. Use Wi-Fi and keep at least 600 MB free. Once installed, local chat works without an internet connection.
 
-The preview APK is signed with the GitHub Actions runner's debug key, not a persistent production keystore. Separate CI runs may have different signing certificates. If Android refuses to update an earlier CI install, uninstall that earlier test build before installing the new one; uninstalling removes its local chat history and downloaded brain. A stable private signing key is required for seamless updates.
+The installer is kept below 80 MB. GitHub Actions publishes the fixed model as a pinned release asset and the Android installer under the `redai-v0.3.0-preview` release tag until a stable signed release is prepared.
+
+## Current capabilities
+- Online-first / offline-fallback text chat.
+- Private on-device conversation history (most recent 60 messages).
+- Optional DuckDuckGo web lookup with source URLs/snippets.
+- Android speech dictation where a recognition service is installed.
+- Android system text-to-speech with a picker for installed voices.
+- Encrypted storage for online provider credentials.
+
+Image generation and image understanding are not included in this native preview. They must not be represented as working until separately implemented and tested. Hands-free continuous voice conversation is also not included yet.
+
+## Installation and updates
+The preview APK is signed with the GitHub Actions runner's debug key, not a persistent production keystore. Separate CI runs may have different signing certificates. If Android refuses to update an earlier CI install, uninstall that earlier test build before installing the new one; uninstalling removes local chat history and the downloaded brain. A stable private signing key is required for seamless updates.
 
 ## Privacy
-The local chat inference path does not require an API key or network connection after installation. Optional WEB lookup sends the search query to DuckDuckGo and requires an internet connection; leave WEB off for fully offline chat. Voice dictation and playback use Android's installed system speech services and do not require a Red AI API key. Building the APK and publishing the fixed brain require internet access on the GitHub Actions runner. First-time installation requires internet access only to fetch the brain; subsequent local chat does not.
+Offline inference stays on the phone. When the online brain is configured, chat history sent for a reply is sent to the selected provider; optional web lookup sends the search query to DuckDuckGo. Provider privacy policies apply to online requests. Voice dictation and playback use Android speech services and their own privacy behaviour. Building and publishing the app and model require internet access on GitHub Actions.
 
 ## Creator
 LittleRedBigSmile
