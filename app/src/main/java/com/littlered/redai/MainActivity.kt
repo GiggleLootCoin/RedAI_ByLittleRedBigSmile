@@ -24,9 +24,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.webkit.JavascriptInterface
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileInputStream
@@ -69,8 +66,6 @@ class MainActivity : Activity() {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var lastAssistantReply = ""
-    private var mainRoot: View? = null
-    private var cookbookWebView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,14 +110,6 @@ class MainActivity : Activity() {
         }
         brandRow.addView(privacyTag)
         root.addView(brandRow)
-        val openCookbook = Button(this).apply {
-            text = "OPEN THE COOKBOOK"
-            textSize = 11f
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(105, 24, 43), 14, Color.rgb(239, 70, 94), 1)
-            setOnClickListener { openCookbookWithLocalAI() }
-        }
-        root.addView(openCookbook, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(14) })
 
         val intro = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -274,7 +261,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         })
-        mainRoot = root
         setContentView(root)
         textToSpeech = TextToSpeech(this) { result ->
             if (result == TextToSpeech.SUCCESS) {
@@ -743,87 +729,6 @@ class MainActivity : Activity() {
         conversation.addView(message("RED AI", "A fresh conversation. Your previous chat has been cleared from this app."))
         scrollConversationToBottom()
         status.text = if (model != null) "ON-DEVICE AI READY  •  OFFLINE" else "Preparing your private AI…"
-    }
-
-
-    private fun openCookbookWithLocalAI() {
-        val activeModel = model
-        if (activeModel == null) {
-            status.text = "The private assistant is still being prepared. Try again when it is ready."
-            return
-        }
-        val web = WebView(this).apply {
-            setBackgroundColor(bg)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            webViewClient = WebViewClient()
-            addJavascriptInterface(CookbookAI(), "RedAI")
-        }
-        cookbookWebView = web
-        setContentView(web)
-        web.loadUrl("https://gigglelootcoin.github.io/Little-Reds-Big-Cookbook-And-AI-Helper/")
-    }
-
-    private inner class CookbookAI {
-        @JavascriptInterface
-        fun ask(messagesJson: String, callbackId: String) {
-            val safeId = callbackId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(80)
-            val activeModel = model
-            if (activeModel == null) {
-                sendCookbookResult(safeId, "", "The on-device assistant is not ready yet.")
-                return
-            }
-            scope.launch {
-                try {
-                    val messages = JSONArray(messagesJson)
-                    val prompt = buildString {
-                        for (i in (messages.length() - 10).coerceAtLeast(0) until messages.length()) {
-                            val item = messages.optJSONObject(i) ?: continue
-                            val role = if (item.optString("role") == "assistant") "Assistant" else "User"
-                            val body = item.optString("content")
-                            if (body.isNotBlank()) append(role).append(": ").append(body).append("\n")
-                        }
-                        append("Assistant:")
-                    }
-                    val answer = withContext(Dispatchers.Default) {
-                        Llama.complete(
-                            model = activeModel,
-                            prompt = prompt,
-                            systemPrompt = "You are the private AI companion inside Little Red's Big Cookbook, created by LittleRedBigSmile. Help with cooking, ingredient combinations, recipe scaling, metric and imperial conversions, practical instructions, and general questions. Be thoughtful, accurate, concise and honest. Never invent facts. For food safety or allergens, be cautious.",
-                            maxTokens = 220
-                        ).text.trim()
-                    }
-                    if (answer.isBlank()) throw IllegalStateException("The assistant returned an empty reply.")
-                    sendCookbookResult(safeId, answer, null)
-                } catch (error: Throwable) {
-                    sendCookbookResult(safeId, "", error.message ?: "The local assistant could not answer.")
-                }
-            }
-        }
-    }
-
-    private fun sendCookbookResult(callbackId: String, answer: String, error: String?) {
-        runOnUiThread {
-            val web = cookbookWebView ?: return@runOnUiThread
-            val answerJson = JSONObject.quote(answer)
-            val errorJson = if (error == null) "null" else JSONObject.quote(error)
-            web.evaluateJavascript("window.__redAiResolve && window.__redAiResolve(" +
-                JSONObject.quote(callbackId) + ", " + answerJson + ", " + errorJson + ")", null)
-        }
-    }
-
-    override fun onBackPressed() {
-        val web = cookbookWebView
-        if (web != null) {
-            web.stopLoading()
-            web.removeJavascriptInterface("RedAI")
-            cookbookWebView = null
-            mainRoot?.let { setContentView(it) }
-            return
-        }
-        super.onBackPressed()
     }
 
     override fun onDestroy() {
