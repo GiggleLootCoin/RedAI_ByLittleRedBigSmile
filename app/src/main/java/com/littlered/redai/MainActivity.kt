@@ -783,7 +783,7 @@ class MainActivity : Activity() {
                             val item = messages.optJSONObject(i) ?: continue
                             val role = if (item.optString("role") == "assistant") "Assistant" else "User"
                             val body = item.optString("content")
-                            if (body.isNotBlank()) append(role).append(": ").append(body).append("\\n")
+                            if (body.isNotBlank()) append(role).append(": ").append(body).append("\n")
                         }
                         append("Assistant:")
                     }
