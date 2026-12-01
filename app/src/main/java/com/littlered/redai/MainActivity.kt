@@ -100,7 +100,7 @@ class MainActivity : Activity() {
         }
         brandRow.addView(brandText, LinearLayout.LayoutParams(0, -2, 1f))
         val privacyTag = TextView(this).apply {
-            text = "LOCAL / ONLINE"
+            text = "LOCAL CHAT"
             textSize = 9f
             letterSpacing = .12f
             gravity = Gravity.CENTER
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         val headline = label("A quieter kind of powerful.", 22f, Color.WHITE, true)
         headline.setPadding(0, dp(8), 0, dp(5))
         intro.addView(headline)
-        intro.addView(label("Talk naturally. Use the offline brain on your phone or connect an online AI provider.", 13f, Color.rgb(203, 197, 205), false))
+        intro.addView(label("Talk naturally. Your on-device AI keeps the conversation on this phone.", 13f, Color.rgb(203, 197, 205), false))
         root.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
 
         val statusCard = LinearLayout(this).apply {
@@ -161,7 +161,7 @@ class MainActivity : Activity() {
             setPadding(dp(2), dp(18), dp(2), dp(9))
         }
         section.addView(label("CONVERSATION", 10f, Color.rgb(255, 120, 140), true), LinearLayout.LayoutParams(0, -2, 1f))
-        section.addView(label("AI MODE", 9f, muted, true))
+        section.addView(label("ON-DEVICE", 9f, muted, true))
         val clear = TextView(this).apply {
             text = "  CLEAR"
             textSize = 9f
@@ -267,7 +267,7 @@ class MainActivity : Activity() {
             setOnClickListener { chooseTtsVoice() }
         }
         root.addView(chooseVoice, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(6) })
-        root.addView(label("OFFLINE BRAIN  ·  ONLINE OPTIONAL  ·  WEB OPTIONAL", 8.5f, muted, true).apply {
+        root.addView(label("LOCAL INFERENCE  ·  NO API KEY  ·  WEB OPTIONAL", 8.5f, muted, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, 0)
         })
@@ -528,7 +528,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 setHintTextColor(muted)
                 textSize = 14f
-                isSingleLine = true
+                singleLine = true
                 if (secret) inputType = android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 background = rounded(panelRaised, 12, Color.rgb(67, 61, 72), 1)
