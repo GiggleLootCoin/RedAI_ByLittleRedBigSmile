@@ -528,7 +528,7 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 setHintTextColor(muted)
                 textSize = 14f
-                singleLine = true
+                isSingleLine = true
                 if (secret) inputType = android.text.InputType.TYPE_CLASS_TEXT or
                     android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 background = rounded(panelRaised, 12, Color.rgb(67, 61, 72), 1)
